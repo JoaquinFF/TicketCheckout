@@ -1,0 +1,28 @@
+name: spec-guard
+
+# pull_request_target runs the version of this workflow in the default branch,
+# so a pull request cannot change the check that reviews it.
+# Never check out or run code from the pull request here.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+permissions:
+  contents: read # read the script and package.json
+  pull-requests: write # read the pull request and remove the label
+
+jobs:
+  spec-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { run } = require("./.github/scripts/spec-guard.cjs");
+            await run({ github, context, core });

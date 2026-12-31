@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "ask": [
+      "Edit(/tests/acceptance/**)",
+      "Edit(/openapi.yaml)",
+      "Edit(/.github/**)",
+      "Edit(/.claude/**)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/jest.config.js)",
+      "Edit(/tsconfig.json)",
+      "Edit(/eslint.config.*)",
+      "Edit(/next.config.*)",
+      "Edit(/redocly.yaml)",
+      "Edit(/.redocly.lint-ignore.yaml)",
+      "Edit(/package.json)",
+      "Bash(git commit *)"
+    ],
+    "deny": [
+      "Bash(git push *)",
+      "Bash(gh *)"
+    ]
+  }
+}
