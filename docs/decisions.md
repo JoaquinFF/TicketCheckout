@@ -23,6 +23,10 @@ Why the project is the way it is: what was decided, what was rejected, and what 
 | D-04 | Log in with cashier ID and password (`AUTH-3`) | One identifier, the same one recorded in shifts and voids | Separate username. PIN, which is easier to guess | The ID cannot change without affecting records |
 | D-05 | 5 failed attempts block that cashier ID for 5 minutes (`AUTH-4`) | Slows down password guessing | Blocking by IP address: tills in one station may share it | Someone can block a colleague on purpose |
 | D-06 | A new login replaces the previous session (`AUTH-5`) | A closed browser does not lock the cashier out | Refusing the second login | A session in use can be ended from another place |
+| D-36 | The session is stored in the database. The cookie holds only a random code (`AUTH-5`, `AUTH-13`) | A session can be ended at any moment, and a made-up code matches nothing | JWT: it stays valid until it expires, unless the server also checks the database, which removes its advantage | One database lookup per request |
+| D-37 | A blocked login has its own error, with the time left (`AUTH-4`) | The cashier knows what is happening and when to try again | The same error as a wrong password | An attacker also knows when to try again |
+| D-38 | A session lasts a fixed 12 hours (`AUTH-6`) | It covers a working day and always ends | Extending it with use: a stolen session could last forever | It can expire in the middle of work. The open shift is recovered at the next login (`AUTH-7`) |
+| D-39 | Demo cashiers are loaded with a command, `npm run db:seed`. Each test creates its own cashier (`AUTH-3`) | Repeatable, and a cashier blocked in one test does not affect another | A route or screen to create them, which is a manager task | Adding a cashier means running a command. The demo passwords are public |
 
 ## Money and cash control
 
@@ -69,6 +73,7 @@ Both succeed, and the closed shift has a sale that its expected cash does not in
 |---|---|---|---|---|
 | D-21 | Agree on the contract before the code, one feature at a time | Screen and API can be built in parallel, and each change is small enough to review | Designing the whole API first | More pull requests, and earlier parts may need changes |
 | D-22 | Prism serves the mock, and its proxy compares the real API with the contract | The contract is checked by a tool, not by eye | Manual comparison | The mock keeps no state |
+| D-40 | The screen always calls `/api`. Next.js forwards it to the mock only when `API_MOCK=1` is set | The same screen code works with the mock and the real API, and nobody uses the mock without knowing | Calling the mock on its own port, where the browser treats it as another origin. Forwarding in every development environment | One variable to remember. It needs `next.config.ts`, a protected file that does not exist yet |
 | D-23 | Acceptance tests use HTTP and a real database | They cover transactions and indexes, which a fake would hide | A fake database | Slower tests |
 | D-24 | AI may write acceptance tests, only with the maintainer's consent, and never the agent that implements the feature | AI suggests cases. The maintainer decides what is missing, what is doubtful and what gets implemented. If the same agent wrote the test and the code, one misunderstanding could be in both, and the test would still pass | Writing them only by hand | More coordination |
 

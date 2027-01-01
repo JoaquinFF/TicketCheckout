@@ -72,11 +72,20 @@ Close:  count cash -> declare it -> expected cash and difference -> finish
 - **AUTH-1** Every action except logging in requires a valid session.
 - **AUTH-2** The cashier is taken from the session, never from the request data.
 - **AUTH-3** A cashier logs in with a cashier ID and a password. Accounts are preloaded. Creating them is a manager task.
-- **AUTH-4** After 5 failed attempts, that cashier ID is blocked for 5 minutes, even with the right password.
+- **AUTH-4** After 5 failed attempts, that cashier ID is blocked for 5 minutes, even with the right password. The fifth failure gets the same answer as the previous ones, and the block starts there. Attempts during the block do not extend it. The cashier is told how long is left.
 - **AUTH-5** A cashier has one session. A new login replaces the previous one, so a closed browser does not lock anyone out.
-- **AUTH-6** A session expires 12 hours after login.
+- **AUTH-6** A session expires 12 hours after login. Using it does not extend it.
 - **AUTH-7** A cashier may log out with an open shift. The shift stays open and is recovered at the next login. The same applies when the session expires.
 - **AUTH-8** A cashier cannot see or change another cashier's shifts or sales. They are reported as not found.
+- **AUTH-9** An unknown cashier ID and a wrong password get the same error, and both count towards the block.
+- **AUTH-10** The count of failed attempts goes back to zero after a successful login, or after 5 minutes without failures.
+- **AUTH-11** A block does not end a session that is already open.
+- **AUTH-12** Failed attempts that arrive at the same time all count.
+- **AUTH-13** Logging out ends the session on the server. A copied cookie stops working.
+- **AUTH-14** Code in the page cannot read the session cookie, and the browser does not send it from other sites.
+- **AUTH-15** The database stores only a hash of the password and of the session code, never the originals.
+- **AUTH-16** With an unknown cashier ID, the password is still checked against a fake hash, so the response time does not reveal which IDs exist.
+- **AUTH-17** Counts of failed attempts are deleted automatically when they expire, including those of unknown IDs, so the database does not grow without limit.
 
 ### Language
 
