@@ -8,7 +8,7 @@ const PROTECTED = [
   /^\.github\//,
   /^\.claude\//,
   /^CLAUDE\.md$/,
-  /^jest\.config\.js$/,
+  /^jest\.config\./,
   /^tsconfig\.json$/,
   /^eslint\.config\./,
   /^next\.config\./,

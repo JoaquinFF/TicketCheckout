@@ -26,7 +26,29 @@ Why the project is the way it is: what was decided, what was rejected, and what 
 | D-36 | The session is stored in the database. The cookie holds only a random code (`AUTH-5`, `AUTH-13`) | A session can be ended at any moment, and a made-up code matches nothing | JWT: it stays valid until it expires, unless the server also checks the database, which removes its advantage | One database lookup per request |
 | D-37 | A blocked login has its own error, with the time left (`AUTH-4`) | The cashier knows what is happening and when to try again | The same error as a wrong password | An attacker also knows when to try again |
 | D-38 | A session lasts a fixed 12 hours (`AUTH-6`) | It covers a working day and always ends | Extending it with use: a stolen session could last forever | It can expire in the middle of work. The open shift is recovered at the next login (`AUTH-7`) |
-| D-39 | Demo cashiers are loaded with a command, `npm run db:seed`. Each test creates its own cashier (`AUTH-3`) | Repeatable, and a cashier blocked in one test does not affect another | A route or screen to create them, which is a manager task | Adding a cashier means running a command. The demo passwords are public |
+| D-39 | Demo cashiers are loaded with a command, `npm run db:seed`, which uses the password function of the login. Each test creates its own cashier and calculates the hash by itself. Both follow the format in D-41 (`AUTH-3`) | Repeatable, and a cashier blocked in one test does not affect another. The tests do not depend on the code they check | A route or screen to create them, which is a manager task. Tests that reuse the login's password function | Adding a cashier means running a command. The demo passwords are public. The hash calculation is written twice |
+| D-41 | Fixed collection names and stored formats, described below (`AUTH-15`, `AUTH-17`) | The login, the seed and the tests must read the same data | Leaving them to the implementation: the tests could not prepare or check data | The tests know internal details, so changing the format means changing them |
+
+**What the login stores (D-41)**
+
+| Collection | Fields |
+|---|---|
+| `cashiers` | `_id` (cashier ID), `name`, `passwordHash` |
+| `sessions` | `_id` (cashier ID), `codeHash`, `expiresAt` |
+| `loginAttempts` | `_id` (cashier ID as typed), `failures`, `expiresAt` |
+
+- `_id` is unique, so the database itself allows only one session per cashier.
+- `expiresAt` is a date. In `loginAttempts` it is 5 minutes after the last counted failure. The ID is blocked when `failures` is 5 or more and that date has not passed.
+- A MongoDB index on `loginAttempts.expiresAt`, with `expireAfterSeconds: 0`, deletes expired counts. It can take a minute or more, so the code must also compare the date.
+
+`passwordHash` is `scrypt$16384$8$5$<salt>$<hash>`:
+
+- Algorithm: `scrypt`, with N=16384, r=8 and p=5. They are stored in the text, so old hashes still work if the values change one day.
+- Salt: 16 random bytes, different for each cashier.
+- Hash: 32 bytes.
+- Salt and hash are encoded as base64url without padding. The password is read as UTF-8, exactly as received.
+
+`codeHash` is the SHA-256 of the session code, in lowercase hexadecimal. The code is 32 random bytes encoded as base64url, and the hash is taken from that text. A fast hash is enough because nobody can guess such a code. Passwords can be guessed, so they need a slow one.
 
 ## Money and cash control
 
@@ -76,6 +98,7 @@ Both succeed, and the closed shift has a sale that its expected cash does not in
 | D-40 | The screen always calls `/api`. Next.js forwards it to the mock only when `API_MOCK=1` is set | The same screen code works with the mock and the real API, and nobody uses the mock without knowing | Calling the mock on its own port, where the browser treats it as another origin. Forwarding in every development environment | One variable to remember. It needs `next.config.ts`, a protected file that does not exist yet |
 | D-23 | Acceptance tests use HTTP and a real database | They cover transactions and indexes, which a fake would hide | A fake database | Slower tests |
 | D-24 | AI may write acceptance tests, only with the maintainer's consent, and never the agent that implements the feature | AI suggests cases. The maintainer decides what is missing, what is doubtful and what gets implemented. If the same agent wrote the test and the code, one misunderstanding could be in both, and the test would still pass | Writing them only by hand | More coordination |
+| D-42 | The acceptance tests are merged before the feature. CI runs them from the start in their own job, `acceptance`, which becomes a required check once the login is merged | The tests are reviewed before the code exists, and the login pull request cannot change them without the `spec-change` label | Tests and login in one pull request. Adding the job later: that pull request would need the label, which also allows changing the tests | The job is red until the login exists. Until it is required, nothing stops merging the login with it red |
 
 ## Agent control
 

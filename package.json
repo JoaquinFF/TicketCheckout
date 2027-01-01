@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "eslint . --max-warnings 0 --no-inline-config",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "test:acceptance": "jest --config jest.config.acceptance.js"
   },
   "devDependencies": {
     "@redocly/cli": "^2.99.0",
@@ -29,6 +30,7 @@
     "typescript": "~6.0.3"
   },
   "dependencies": {
+    "mongodb": "^7.10.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
