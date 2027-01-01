@@ -71,8 +71,8 @@ Close:  count cash -> declare it -> expected cash and difference -> finish
 
 - **AUTH-1** Every action except logging in requires a valid session.
 - **AUTH-2** The cashier is taken from the session, never from the request data.
-- **AUTH-3** Cashier accounts are preloaded. Creating them is a manager task.
-- **AUTH-4** After 5 failed attempts, logging in is blocked for 5 minutes.
+- **AUTH-3** A cashier logs in with a cashier ID and a password. Accounts are preloaded. Creating them is a manager task.
+- **AUTH-4** After 5 failed attempts, that cashier ID is blocked for 5 minutes, even with the right password.
 - **AUTH-5** A cashier has one session. A new login replaces the previous one, so a closed browser does not lock anyone out.
 - **AUTH-6** A session expires 12 hours after login.
 - **AUTH-7** A cashier may log out with an open shift. The shift stays open and is recovered at the next login. The same applies when the session expires.
@@ -123,13 +123,21 @@ Belgian law requires this rounding only for cash totals above 5 cents. Every tic
 - **SALE-7** "The same request" means the same lines, in the same order, with the same cash received. The same key with different data is an error.
 - **SALE-8** A retry works even if the shift was closed in the meantime. If the sale was voided, it is returned as voided.
 - **SALE-9** Limits: 20 lines per sale, 50 tickets per line and 100,000.00 euro per amount.
+- **SALE-10** While a sale is being sent, the screen does not let the cashier send it again.
+- **SALE-11** When a sale is recorded, the screen clears the order and shows the change.
+- **SALE-12** If a sale is rejected, the screen shows the reason and keeps the order, so the cashier can correct it.
+- **SALE-13** If there is no answer, the screen shows the sale as "not confirmed", with "Retry" and "Void". Retry sends the same sale with the same key. Void sends the key: if the sale was recorded, it is voided with an automatic reason. If not, the key is marked as cancelled, and a late request with that key is rejected.
+- **SALE-14** Voiding by key is safe to repeat and gives the same result. If there is no answer, the screen only offers to retry the void.
+- **SALE-15** The screen tells the cashier to give change or return cash only after the server confirms.
+- **SALE-16** The screen saves the unconfirmed sale or void in the browser before sending it, linked to the shift, and removes it when the server answers. It is still there after a reload.
+- **SALE-17** While a sale or void is not confirmed, the screen does not allow another sale or closing the shift.
 
 If a sale request has several problems, only the first one in this order is reported:
 
 1. No valid session
 2. Invalid request
 3. Shift not found
-4. Key already used: return the existing sale, or an error if the data differs
+4. Key already used: return the existing sale, or an error if the data differs or the key was cancelled
 5. Shift closed
 6. Unknown ticket
 7. Not enough cash
