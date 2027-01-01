@@ -7,7 +7,7 @@
       "Edit(/.github/**)",
       "Edit(/.claude/**)",
       "Edit(/CLAUDE.md)",
-      "Edit(/jest.config.js)",
+      "Edit(/jest.config.*)",
       "Edit(/tsconfig.json)",
       "Edit(/eslint.config.*)",
       "Edit(/next.config.*)",

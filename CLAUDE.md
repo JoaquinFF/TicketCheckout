@@ -35,7 +35,7 @@ A check can be weakened without touching a test, so the files that configure the
 - `.github/`
 - `.claude/`
 - `CLAUDE.md`
-- `jest.config.js`
+- `jest.config.*`
 - `tsconfig.json`
 - `eslint.config.*`
 - `next.config.*`: it can make the build ignore type errors
@@ -74,10 +74,16 @@ No Mongoose and no component library.
 | `npm run lint` | Runs ESLint. Warnings fail too |
 | `npm run typecheck` | Generates the Next.js types and runs TypeScript |
 | `npm test` | Runs the unit tests |
+| `docker compose up -d --wait` | Starts MongoDB on port 27017 and waits until it is ready |
+| `npm run test:acceptance` | Runs the acceptance tests. MongoDB and the built app must be running |
 | `npm run contract:lint` | Validates `openapi.yaml` |
 | `npm run contract:mock` | Serves the mock on port 4010 |
 
-CI runs lint, typecheck, test, contract lint and build on every pull request.
+The app and the acceptance tests must use the same database, set in `MONGODB_URI`. The tests find the app through `API_URL`. Their defaults are in `tests/acceptance/support.ts`.
+
+CI has two jobs on every pull request:
+- `checks`: lint, typecheck, test, contract lint and build.
+- `acceptance`: the acceptance tests. It fails until the login exists, and is not a required check until then (D-42).
 
 Add a command here when it exists, not before.
 

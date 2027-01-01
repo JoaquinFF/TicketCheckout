@@ -61,6 +61,7 @@ test.each([
   ".claude/settings.json",
   "CLAUDE.md",
   "jest.config.js",
+  "jest.config.acceptance.js",
   "tsconfig.json",
   "eslint.config.mjs",
   "next.config.ts",
