@@ -1,0 +1,98 @@
+# Decisions
+
+Why the project is the way it is: what was decided, what was rejected, and what it costs. The behaviour itself is described in [requirements.md](requirements.md), and its rule IDs are used here.
+
+**Status (2027-01-01):** the repository checks are in place. The till itself is designed but not built yet, so decisions about it may still change.
+
+**How to use this file**
+- Add every new decision here, in the section it belongs to, with the next free ID.
+- Do not delete a decision that changes. Mark it "Replaced by D-xx" and add the new one.
+
+## Scope
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-01 | Few features, built with care | Handling money correctly is the hard part | Card payments, reports | Less to show on screen |
+| D-02 | Cashier role only. Manager comes later | The manager side is almost a second system: users, permissions, reports | Both roles now | Cashiers, catalog and assigned float are fixed data |
+| D-03 | Include login, ticket printing and three languages. If time runs short, drop languages first, then printing | They make the till realistic | Leaving them out | More work. Login affects almost every route |
+
+## Login
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-04 | Log in with cashier ID and password (`AUTH-3`) | One identifier, the same one recorded in shifts and voids | Separate username. PIN, which is easier to guess | The ID cannot change without affecting records |
+| D-05 | 5 failed attempts block that cashier ID for 5 minutes (`AUTH-4`) | Slows down password guessing | Blocking by IP address: tills in one station may share it | Someone can block a colleague on purpose |
+| D-06 | A new login replaces the previous session (`AUTH-5`) | A closed browser does not lock the cashier out | Refusing the second login | A session in use can be ended from another place |
+
+## Money and cash control
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-07 | Whole cents, calculated by the server (`MONEY-1`, `MONEY-2`) | Decimals lose precision, and the browser cannot be trusted with prices | Decimal amounts. Totals sent by the screen | Amounts must be formatted for display |
+| D-08 | Round only the total, and store both totals (`MONEY-3`) | It is the Belgian rule for cash | Rounding each line | Two totals to explain |
+| D-09 | Blind count (`CLOSE-1`) | The cashier cannot adjust the count to match | Showing the expected cash | It can still be worked out by adding up the sales |
+| D-10 | Show the assigned float, let the cashier change it, and record the difference (`OPEN-3`, `OPEN-5`) | Quick to use, and missing cash leaves a trail | An empty field. A fixed amount | It can be confirmed without counting |
+| D-11 | Closing is final (`CLOSE-5`) | Reopening would make the count meaningless | Reopening shifts | Late mistakes wait for the manager role |
+| D-12 | Void the whole sale and sell again (`VOID-2`) | No price differences to calculate | Editing tickets | One wrong ticket means redoing the sale |
+
+## Data and concurrency
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-13 | Sales in their own collection, written in transactions | Sales have their own life: they are searched, voided and printed. The shift does not grow with each sale | Sales inside the shift document: simpler, with no transactions | MongoDB must run as a replica set, and conflicts must be retried |
+| D-14 | A sale also writes to the shift (`CLOSE-6`) | See below | Only checking that the shift is open | Sales of one shift are processed one at a time |
+| D-15 | One idempotency key per sale, unique within the shift (`SALE-6`) | A lost response or a double click must not charge twice | Blocking retries | Each request must be stored and compared |
+| D-16 | The API can find the cashier's open shift | The screen recovers after a reload, from any browser | Keeping the shift ID in the browser | One more route |
+| D-34 | An unconfirmed sale can be retried or voided by its key, and blocks the till until it is resolved (`SALE-10` to `SALE-17`) | The cashier cannot know whether a request with no answer was recorded. The server can, and the unique key decides which request wins if the sale and the void arrive together | Discarding it on the screen and checking the list by hand. Looking up the sale without cancelling the key: the original request could still arrive later | One more route, and the pending sale is kept in the browser. It holds no password, session or customer data, and the server validates everything again. Only the screen can block closing the shift: if the request never arrived, the server does not know there is a pending sale |
+| D-35 | No warning when two sales in a row are identical | This is common at a ticket counter, and cashiers would learn to ignore it | Asking for confirmation | A sale entered twice by mistake is not detected, and has to be voided |
+
+**Why a sale writes to the shift.** Suppose a sale only reads the shift to check that it is open:
+
+1. The sale reads the shift: open.
+2. The close adds up the sales and marks the shift as closed.
+3. The sale is inserted.
+
+Both succeed, and the closed shift has a sale that its expected cash does not include. A transaction alone does not prevent this, because the two operations write different documents and do not conflict. When the sale also adds its amount to the shift, both write the same document, so one of them has to wait or fail.
+
+## Tickets
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-17 | A sale has a separate list of complete tickets, each with its own ID (`TICKET-2`) | Ready for the PDF, and for handling single tickets later | A list of IDs inside each sale line | Name and price are repeated, and tickets must match the lines |
+| D-18 | The server generates the PDF | The API can enforce `TICKET-4` and `TICKET-5`, and tests can check it | Generating it in the browser, where only the screen applies the rules | One more route, a PDF library, and a record of the first print |
+| D-19 | One page per passenger, with the receipt at the end (`TICKET-1`, `TICKET-3`) | Each passenger can carry their own ticket | One document with quantities | Longer PDFs |
+| D-20 | Tickets are valid on the day of the sale, with no stock (`SALE-5`) | A ticket is not tied to a seat | Advance purchase | Nothing can be sold for another day |
+
+## Contract and tests
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-21 | Agree on the contract before the code, one feature at a time | Screen and API can be built in parallel, and each change is small enough to review | Designing the whole API first | More pull requests, and earlier parts may need changes |
+| D-22 | Prism serves the mock, and its proxy compares the real API with the contract | The contract is checked by a tool, not by eye | Manual comparison | The mock keeps no state |
+| D-23 | Acceptance tests use HTTP and a real database | They cover transactions and indexes, which a fake would hide | A fake database | Slower tests |
+| D-24 | AI may write acceptance tests, only with the maintainer's consent, and never the agent that implements the feature | AI suggests cases. The maintainer decides what is missing, what is doubtful and what gets implemented. If the same agent wrote the test and the code, one misunderstanding could be in both, and the test would still pass | Writing them only by hand | More coordination |
+
+## Agent control
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-25 | Changes to protected files need the `spec-change` label | Instructions can be ignored. A required check cannot be skipped by accident | Relying on `CLAUDE.md` | One more step in those pull requests |
+| D-26 | `spec-guard` runs on `pull_request_target`, allowed for that workflow only | It uses the version in `main`, so a pull request cannot rewrite its own check | `pull_request` | A risky event: the workflow must never run code from the pull request |
+| D-27 | A push, a reopening or a new base branch removes the label | The label approves one exact set of changes | A permanent approval | The label has to be added again |
+| D-28 | `main` only accepts pull requests with green checks, with nobody exempt and no approvals required | GitHub does not let authors approve their own pull requests | Requiring one approval | The review depends on the maintainer's discipline |
+| D-29 | Lint ignores `eslint-disable` comments | They would silence a rule without touching a protected file | Allowing exceptions in the code | A justified exception means changing the configuration |
+
+## Tools
+
+| ID | Decision | Why | Rejected | Cost |
+|---|---|---|---|---|
+| D-30 | TypeScript 6 and ESLint 9 | The lint plugins do not support newer versions yet | TypeScript 7, ESLint 10 | An upgrade is pending |
+| D-31 | MongoDB native driver | The filters and transactions that protect the money stay visible | Mongoose | More code for validation and types |
+| D-32 | Tailwind CSS with no component library | There are few screens | A component library | Basic components are built by hand |
+| D-33 | MongoDB as the database | The maintainer knows it well and time is limited. It has the transactions and unique indexes the till needs | PostgreSQL, a natural fit for shifts, sales and money | Relations between shifts and sales are enforced by the code, not the database. For a real till with reporting, PostgreSQL should be reconsidered |
+
+## Known limits
+
+- Agents run on the maintainer's computer and could reach their credentials. A separate account for agents would be stronger.
+- An administrator can turn off the protection of `main`.
+- Only review catches code written to detect and fool the tests.

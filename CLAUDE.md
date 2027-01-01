@@ -11,7 +11,7 @@ Read these before changing anything:
 1. `docs/requirements.md`: what the system does. Rules have IDs, such as `SALE-6`.
 2. `openapi.yaml`: the API shape.
 3. `tests/acceptance/`: executable examples of the requirements.
-4. `docs/decisions/`: why things are the way they are.
+4. `docs/decisions.md`: why things are the way they are.
 
 If two of them disagree, or a case is not covered, stop and ask. Do not pick one silently.
 
@@ -162,5 +162,5 @@ A change to a protected file goes in its own pull request with the `spec-change`
 
 ## Recording
 
-- **Decisions:** add a short note in `docs/decisions/` with the context, the decision, the alternatives and the cost.
+- **Decisions:** add every new decision to `docs/decisions.md` when it is made, with the reason, the rejected alternative and the cost. Only the maintainer decides. If a decision changes, mark the old one as replaced.
 - **Agent mistakes:** when you make a real mistake, add it to `docs/agent-mistakes.md` straight away, including how it was caught. Never invent or embellish one.
