@@ -4,12 +4,12 @@ import { secondsUntil } from "@/server/login-attempts";
 import { getSession, logIn, logOut, SESSION_SECONDS } from "@/server/session";
 import { readJson } from "../read-json";
 import { errorResponse, handle } from "../responses";
-
-const COOKIE = "session";
+import { cashierId } from "../schemas";
+import { COOKIE, readCode } from "../session-cookie";
 
 // Same rules as LogInRequest in openapi.yaml.
 const logInRequest = z.strictObject({
-  cashierId: z.string().regex(/^[A-Za-z0-9_-]{1,50}$/),
+  cashierId,
   // The contract counts characters. "length" would count an emoji as two.
   password: z.string().min(1).refine((password) => [...password].length <= 200),
 });
@@ -43,11 +43,6 @@ export const DELETE = handle(async (request) => {
   setSessionCookie(request, response, "", 0);
   return response;
 });
-
-// Without a cookie it is an empty text, which matches no session.
-function readCode(request: NextRequest) {
-  return request.cookies.get(COOKIE)?.value ?? "";
-}
 
 function setSessionCookie(
   request: NextRequest,
