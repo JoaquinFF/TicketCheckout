@@ -29,6 +29,7 @@ Why the project is the way it is: what was decided, what was rejected, and what 
 | D-38 | A session lasts a fixed 12 hours (`AUTH-6`) | It covers a working day and always ends | Extending it with use: a stolen session could last forever | It can expire in the middle of work. The open shift is recovered at the next login (`AUTH-7`) |
 | D-39 | Demo cashiers are loaded with a command, `npm run db:seed`, which uses the password function of the login. Each test creates its own cashier and calculates the hash by itself. Both follow the format in D-41 (`AUTH-3`) | Repeatable, and a cashier blocked in one test does not affect another. The tests do not depend on the code they check | A route or screen to create them, which is a manager task. Tests that reuse the login's password function | Adding a cashier means running a command. The demo passwords are public. The hash calculation is written twice |
 | D-41 | Fixed collection names and stored formats, described below (`AUTH-15`, `AUTH-17`) | The login, the seed and the tests must read the same data | Leaving them to the implementation: the tests could not prepare or check data | The tests know internal details, so changing the format means changing them |
+| D-43 | The block is decided when the result of the password check is written, not before the check (`AUTH-4`, `AUTH-12`) | If 100 attempts arrive together, all of them pass an earlier check. The write is atomic, so only 5 get the wrong password answer and the rest are blocked, even if one of them is right | Counting the attempt as a failure before the check, and removing it if the password is right: it could block someone who typed the right password | In a burst, passwords are checked for attempts that end up blocked |
 
 **What the login stores (D-41)**
 
@@ -41,6 +42,7 @@ Why the project is the way it is: what was decided, what was rejected, and what 
 - `_id` is unique, so the database itself allows only one session per cashier.
 - `expiresAt` is a date. In `loginAttempts` it is 5 minutes after the last counted failure. The ID is blocked when `failures` is 5 or more and that date has not passed.
 - A MongoDB index on `loginAttempts.expiresAt`, with `expireAfterSeconds: 0`, deletes expired counts. It can take a minute or more, so the code must also compare the date.
+- An index on `sessions.codeHash`, because every request looks for its session by that field.
 
 `passwordHash` is `scrypt$16384$8$5$<salt>$<hash>`:
 
