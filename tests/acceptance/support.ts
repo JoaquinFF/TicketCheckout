@@ -44,17 +44,18 @@ export async function createCashier() {
   return { cashierId, password };
 }
 
-type RequestOptions = { cookie?: string; body?: unknown };
+type RequestOptions = { cookie?: string; body?: unknown; headers?: Record<string, string> };
 
-export async function request(method: string, { cookie, body }: RequestOptions = {}) {
+export async function request(method: string, options: RequestOptions = {}) {
+  const { cookie, body } = options;
   const headers: Record<string, string> = {};
   if (cookie !== undefined) headers.Cookie = cookie;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   const response = await fetch(`${API_URL}/session`, {
     method,
-    headers,
-    // Text is sent as it is, to try invalid JSON.
+    headers: { ...headers, ...options.headers },
+    // Text is sent as it is, to try invalid JSON or an exact size.
     body: body === undefined || typeof body === "string" ? body : JSON.stringify(body),
   });
   const isJson = response.headers.get("Content-Type")?.includes("application/json");

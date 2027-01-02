@@ -9,6 +9,8 @@ info:
     - Every error uses the same body: `{ "error": { "code", "message" } }`.
       Clients use `code`, never `message`.
     - Unknown fields in a request are rejected with 400.
+    - A request body must be sent as `application/json` and have at most
+      4096 bytes. Otherwise it is rejected with 400.
 servers:
   - url: http://localhost:3000/api
 # Applies to every route, so a new one is protected unless it opts out.
@@ -124,7 +126,7 @@ components:
 
   responses:
     InvalidRequest:
-      description: Invalid JSON, field, parameter or header
+      description: Invalid JSON, field, parameter or header, another `Content-Type`, or a body that is too large
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
