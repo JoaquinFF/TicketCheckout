@@ -2,7 +2,7 @@
 
 Why the project is the way it is: what was decided, what was rejected, and what it costs. The behaviour itself is described in [requirements.md](requirements.md), and its rule IDs are used here.
 
-**Status (2027-01-01):** the repository checks are in place. The till itself is designed but not built yet, so decisions about it may still change.
+**Status (2027-01-02):** the repository checks and the login API are in place. The rest of the till is designed but not built yet, so decisions about it may still change.
 
 **How to use this file**
 - Add every new decision here, in the section it belongs to, with the next free ID.
@@ -121,6 +121,7 @@ Both succeed, and the closed shift has a sale that its expected cash does not in
 | D-31 | MongoDB native driver | The filters and transactions that protect the money stay visible | Mongoose | More code for validation and types |
 | D-32 | Tailwind CSS with no component library | There are few screens | A component library | Basic components are built by hand |
 | D-33 | MongoDB as the database | The maintainer knows it well and time is limited. It has the transactions and unique indexes the till needs | PostgreSQL, a natural fit for shifts, sales and money | Relations between shifts and sales are enforced by the code, not the database. For a real till with reporting, PostgreSQL should be reconsidered |
+| D-46 | Node runs the `db:seed` command directly from TypeScript | Node 22.18 and later can do it, so nothing else is installed | `tsx`, one more dependency | The seed and the project files it imports must write the `.ts` extension and cannot use `@/` |
 
 ## Known limits
 
