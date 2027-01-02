@@ -2,7 +2,7 @@
 
 Why the project is the way it is: what was decided, what was rejected, and what it costs. The behaviour itself is described in [requirements.md](requirements.md), and its rule IDs are used here.
 
-**Status (2027-01-01):** the repository checks are in place. The till itself is designed but not built yet, so decisions about it may still change.
+**Status (2027-01-02):** the repository checks and the login API are in place. The rest of the till is designed but not built yet, so decisions about it may still change.
 
 **How to use this file**
 - Add every new decision here, in the section it belongs to, with the next free ID.
@@ -26,9 +26,11 @@ Why the project is the way it is: what was decided, what was rejected, and what 
 | D-06 | A new login replaces the previous session (`AUTH-5`) | A closed browser does not lock the cashier out | Refusing the second login | A session in use can be ended from another place |
 | D-36 | The session is stored in the database. The cookie holds only a random code (`AUTH-5`, `AUTH-13`) | A session can be ended at any moment, and a made-up code matches nothing | JWT: it stays valid until it expires, unless the server also checks the database, which removes its advantage | One database lookup per request |
 | D-37 | A blocked login has its own error, with the time left (`AUTH-4`) | The cashier knows what is happening and when to try again | The same error as a wrong password | An attacker also knows when to try again |
+| D-45 | A login must be sent as JSON, with at most 4096 bytes. Anything else is an invalid request (`AUTH-18`, `API-1`) | Another website cannot log the cashier's browser in, and a huge body cannot fill the memory. The longest valid login is about 2.5 KB | A token against requests from other websites: more code for the same protection. Separate 413 and 415 errors: the screen would treat them all the same | A later route that needs a larger body must change the limit |
 | D-38 | A session lasts a fixed 12 hours (`AUTH-6`) | It covers a working day and always ends | Extending it with use: a stolen session could last forever | It can expire in the middle of work. The open shift is recovered at the next login (`AUTH-7`) |
 | D-39 | Demo cashiers are loaded with a command, `npm run db:seed`, which uses the password function of the login. Each test creates its own cashier and calculates the hash by itself. Both follow the format in D-41 (`AUTH-3`) | Repeatable, and a cashier blocked in one test does not affect another. The tests do not depend on the code they check | A route or screen to create them, which is a manager task. Tests that reuse the login's password function | Adding a cashier means running a command. The demo passwords are public. The hash calculation is written twice |
 | D-41 | Fixed collection names and stored formats, described below (`AUTH-15`, `AUTH-17`) | The login, the seed and the tests must read the same data | Leaving them to the implementation: the tests could not prepare or check data | The tests know internal details, so changing the format means changing them |
+| D-43 | The block is decided when the result of the password check is written, not before the check (`AUTH-4`, `AUTH-12`) | If 100 attempts arrive together, all of them pass an earlier check. The write is atomic, so only 5 get the wrong password answer and the rest are blocked, even if one of them is right | Counting the attempt as a failure before the check, and removing it if the password is right: it could block someone who typed the right password | In a burst, passwords are checked for attempts that end up blocked |
 
 **What the login stores (D-41)**
 
@@ -41,6 +43,7 @@ Why the project is the way it is: what was decided, what was rejected, and what 
 - `_id` is unique, so the database itself allows only one session per cashier.
 - `expiresAt` is a date. In `loginAttempts` it is 5 minutes after the last counted failure. The ID is blocked when `failures` is 5 or more and that date has not passed.
 - A MongoDB index on `loginAttempts.expiresAt`, with `expireAfterSeconds: 0`, deletes expired counts. It can take a minute or more, so the code must also compare the date.
+- An index on `sessions.codeHash`, because every request looks for its session by that field.
 
 `passwordHash` is `scrypt$16384$8$5$<salt>$<hash>`:
 
@@ -119,9 +122,12 @@ Both succeed, and the closed shift has a sale that its expected cash does not in
 | D-31 | MongoDB native driver | The filters and transactions that protect the money stay visible | Mongoose | More code for validation and types |
 | D-32 | Tailwind CSS with no component library | There are few screens | A component library | Basic components are built by hand |
 | D-33 | MongoDB as the database | The maintainer knows it well and time is limited. It has the transactions and unique indexes the till needs | PostgreSQL, a natural fit for shifts, sales and money | Relations between shifts and sales are enforced by the code, not the database. For a real till with reporting, PostgreSQL should be reconsidered |
+| D-46 | Node runs the `db:seed` command directly from TypeScript | Node 22.18 and later can do it, so nothing else is installed | `tsx`, one more dependency | The seed and the project files it imports must write the `.ts` extension and cannot use `@/` |
 
 ## Known limits
 
 - Agents run on the maintainer's computer and could reach their credentials. A separate account for agents would be stronger.
 - An administrator can turn off the protection of `main`.
+- Many logins at the same time make everyone wait, because checking a password is slow on purpose: 300 at once took about 11 seconds. Proposed solution: limit how many passwords are checked at once and how many can wait, and reject the rest immediately. The contract must first define that answer.
+- The session cookie is `Secure` only if the app knows the site uses HTTPS. Behind a proxy, the proxy must send `X-Forwarded-Proto: https`.
 - Only review catches code written to detect and fool the tests.

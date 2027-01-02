@@ -75,15 +75,24 @@ No Mongoose and no component library.
 | `npm run typecheck` | Generates the Next.js types and runs TypeScript |
 | `npm test` | Runs the unit tests |
 | `docker compose up -d --wait` | Starts MongoDB on port 27017 and waits until it is ready |
+| `npm run db:seed` | Loads the demo cashiers, or restores them. MongoDB must be running |
 | `npm run test:acceptance` | Runs the acceptance tests. MongoDB and the built app must be running |
 | `npm run contract:lint` | Validates `openapi.yaml` |
 | `npm run contract:mock` | Serves the mock on port 4010 |
 
-The app and the acceptance tests must use the same database, set in `MONGODB_URI`. The tests find the app through `API_URL`. Their defaults are in `tests/acceptance/support.ts`.
+The app and the seed read `MONGODB_URI` from `.env.local`. Create it once per folder with `cp .env.example .env.local`.
 
-CI has two jobs on every pull request:
+The acceptance tests use another database, `ticket-checkout-test`. The app must use it too, so start it for them with:
+
+```bash
+MONGODB_URI='mongodb://localhost:27017/ticket-checkout-test?replicaSet=rs0' npm run start
+```
+
+The tests find the app through `API_URL`. Their defaults are in `tests/acceptance/support.ts`.
+
+CI has two required jobs on every pull request:
 - `checks`: lint, typecheck, test, contract lint and build.
-- `acceptance`: the acceptance tests. It fails until the login exists, and is not a required check until then (D-42).
+- `acceptance`: the acceptance tests.
 
 Add a command here when it exists, not before.
 

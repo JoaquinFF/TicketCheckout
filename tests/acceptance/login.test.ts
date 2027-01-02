@@ -63,6 +63,36 @@ describe("logging in", () => {
   ])("contract: %s is an invalid request", async (_name, body) => {
     expectError(await request("POST", { body }), 400, "INVALID_REQUEST");
   });
+
+  // Browsers let any website send these two types without asking the API first.
+  test.each(["text/plain", "application/x-www-form-urlencoded"])(
+    "AUTH-18: the right password sent as %s does not log in",
+    async (contentType) => {
+      const body = await createCashier();
+      const headers = { "Content-Type": contentType };
+
+      const login = await request("POST", { body, headers });
+      expectError(login, 400, "INVALID_REQUEST");
+      expect(login.headers.getSetCookie()).toEqual([]);
+    },
+  );
+
+  test("AUTH-18: JSON with a charset is accepted", async () => {
+    const body = await createCashier();
+    const headers = { "Content-Type": "application/json; charset=utf-8" };
+    expect((await request("POST", { body, headers })).status).toBe(201);
+  });
+
+  test("API-1: a body of 4096 bytes is accepted, and a larger one is not", async () => {
+    const credentials = JSON.stringify(await createCashier());
+
+    // Spaces after the JSON change its size but not its meaning.
+    const tooLarge = await request("POST", { body: credentials.padEnd(4097) });
+    expectError(tooLarge, 400, "INVALID_REQUEST");
+    expect(tooLarge.headers.getSetCookie()).toEqual([]);
+
+    expect((await request("POST", { body: credentials.padEnd(4096) })).status).toBe(201);
+  });
 });
 
 describe("blocking after failed attempts", () => {
@@ -244,6 +274,18 @@ describe("the session", () => {
     expect(attributes).toEqual(
       expect.arrayContaining(["httponly", "samesite=strict", "path=/", "max-age=43200"]),
     );
+  });
+
+  test.each([
+    ["https", true],
+    ["http", false],
+  ])("AUTH-14: behind a proxy that uses %s, Secure is %s", async (protocol, isSecure) => {
+    const body = await createCashier();
+    const headers = { "X-Forwarded-Proto": protocol };
+
+    const login = await request("POST", { body, headers });
+    expect(login.status).toBe(201);
+    expect(/;\s*secure\s*(;|$)/i.test(login.headers.getSetCookie()[0] ?? "")).toBe(isSecure);
   });
 
   test("AUTH-15: passwords and session codes are not stored as they are", async () => {

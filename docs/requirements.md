@@ -86,6 +86,11 @@ Close:  count cash -> declare it -> expected cash and difference -> finish
 - **AUTH-15** The database stores only a hash of the password and of the session code, never the originals.
 - **AUTH-16** With an unknown cashier ID, the password is still checked against a fake hash, so the response time does not reveal which IDs exist.
 - **AUTH-17** Counts of failed attempts are deleted automatically when they expire, including those of unknown IDs, so the database does not grow without limit.
+- **AUTH-18** A login is accepted only if it is sent as JSON (`application/json`). Browsers do not let another website send that type without permission from the API, so it cannot log the cashier's browser in.
+
+### API requests
+
+- **API-1** A request body has at most 4096 bytes (4 KB). A larger one is an invalid request.
 
 ### Language
 
