@@ -15,6 +15,7 @@ Why the project is the way it is: what was decided, what was rejected, and what 
 | D-01 | Few features, built with care | Handling money correctly is the hard part | Card payments, reports | Less to show on screen |
 | D-02 | Cashier role only. Manager comes later | The manager side is almost a second system: users, permissions, reports | Both roles now | Cashiers, catalog and assigned float are fixed data |
 | D-03 | Include login, ticket printing and three languages. If time runs short, drop languages first, then printing | They make the till realistic | Leaving them out | More work. Login affects almost every route |
+| D-44 | The screen starts in English only, with no language selector. Dutch and French are added if there is time (D-03) | Languages are the first thing to drop, and a selector with one option is useless | Showing the selector now. Saving the language in the browser before there is a second one | `LANG-1`, `LANG-2` and `LANG-3` are pending. The screen already chooses its text by error code, but does not translate it yet |
 
 ## Login
 
