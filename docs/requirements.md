@@ -119,6 +119,7 @@ Belgian law requires this rounding only for cash totals above 5 cents. Every tic
 - **OPEN-3** The screen shows the assigned float. The cashier can change it to the cash that is really there.
 - **OPEN-4** The opening float is mandatory. Zero is valid, a negative amount is not.
 - **OPEN-5** The assigned float, the opening float and their difference are stored and appear in the final balance.
+- **OPEN-6** When opening a shift, the screen sends the cashier it is showing. If the session belongs to another cashier, for example because of another tab, nothing is opened. The shift always belongs to the cashier of the session (AUTH-2).
 
 ### Catalog
 
@@ -181,8 +182,17 @@ If a sale request has several problems, only the first one in this order is repo
 - **CLOSE-4** After closing, the cashier sees the balance: opening float and its difference, sales, voids, expected cash, counted cash and difference.
 - **CLOSE-5** A closed shift never changes: no sales, no voids, no reopening.
 - **CLOSE-6** If a sale and the close happen at the same time, either the sale is included in the expected cash or it is rejected.
-- **CLOSE-7** Closing twice is an error. If the first response was lost, the result can still be read from the shift.
+- **CLOSE-7** Retrying the close is safe. The same counted cash returns the same balance. A different one is an error and changes nothing. The balance can also be read from the shift.
 - **CLOSE-8** The session ends when the cashier leaves the balance screen with "Finish".
+- **CLOSE-9** If closing gets no answer, the screen says that it does not know whether the shift was closed, keeps the count without letting the cashier edit it, and offers "Retry". If the shift was already closed with a different count, the screen says so and shows the stored balance.
+- **CLOSE-10** Just before sending the close, the browser stores the shift ID and the cashier ID, never the count or the balance. When that cashier comes back after a reload, an open shift is counted again, and a closed one shows its balance. The ID is deleted with "Finish" or when another shift is opened.
+
+If a shift request has several problems, only the first one in this order is reported:
+
+1. No valid session
+2. Invalid request
+3. Opening: the session belongs to another cashier. Otherwise: shift not found
+4. Opening: there is already an open shift. Closing: the shift is already closed with a different count
 
 ## 6. Theft and mistakes
 

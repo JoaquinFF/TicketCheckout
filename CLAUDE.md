@@ -140,17 +140,19 @@ docs/              Requirements, decisions, agent mistakes
 
 ## Workflow
 
-One feature at a time:
+One feature at a time, in its own branch, such as `feature/shift`. Its pull requests go to that branch, which reaches `main` when everything is green (D-47):
 
 1. Agree on the behaviour in `docs/requirements.md`.
 2. Update `openapi.yaml`, lint it and try the mock.
 3. Write the acceptance tests, by the maintainer or by an agent with consent. They must fail because the feature is missing, not because the test is broken.
-4. Propose a short plan and wait for approval.
-5. Implement in a branch, with unit tests for the pure rules.
-6. Run the checks and report the results.
-7. The maintainer reviews, opens the pull request and merges.
+4. Merge the contract and its tests into the feature branch. `acceptance` is red there until the feature exists.
+5. Propose a short plan and wait for approval.
+6. Implement in another branch, with unit tests for the pure rules.
+7. Run the checks and report the results.
+8. The maintainer reviews, opens the pull request to the feature branch and merges.
+9. The maintainer opens the last pull request, from the feature branch to `main`.
 
-A change to a protected file goes in its own pull request with the `spec-change` label, which only the maintainer adds.
+A change to a protected file goes in its own pull request with the `spec-change` label, which only the maintainer adds. The last pull request of a feature also needs it, because it contains the contract and the tests.
 
 ### Acceptance tests
 
