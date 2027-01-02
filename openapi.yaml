@@ -18,6 +18,7 @@ security:
   - sessionCookie: []
 tags:
   - name: Session
+  - name: Shifts
 
 paths:
   /session:
@@ -116,7 +117,186 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         default: { $ref: "#/components/responses/InternalError" }
 
+  /shifts/current:
+    get:
+      tags: [Shifts]
+      operationId: getCurrentShift
+      summary: Get the assigned float and the open shift, if there is one
+      description: |
+        Everything the screen needs after logging in or reloading: the open
+        shift, or the amount to propose when opening one.
+      responses:
+        "200":
+          description: The assigned float and the open shift, or `null` if there is none
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentShift" }
+              examples:
+                open:
+                  value:
+                    assignedFloatCents: 10000
+                    shift:
+                      id: 65a000000000000000000001
+                      cashierId: cashier-1
+                      status: open
+                      openedAt: "2027-01-04T08:00:00.000Z"
+                      assignedFloatCents: 10000
+                      openingFloatCents: 9950
+                      openingDifferenceCents: -50
+                none:
+                  value:
+                    assignedFloatCents: 10000
+                    shift: null
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/InternalError" }
+
+  /shifts:
+    post:
+      tags: [Shifts]
+      operationId: openShift
+      summary: Open a shift
+      description: |
+        The shift always belongs to the cashier of the session. `cashierId` is
+        the one the screen shows, and is only compared with it: another tab may
+        have changed the session.
+
+        If the answer is lost, trying again gives `SHIFT_ALREADY_OPEN`. The
+        shift can then be read from `/shifts/current`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenShiftRequest" }
+            example: { cashierId: cashier-1, openingFloatCents: 9950 }
+      responses:
+        "201":
+          description: Shift opened
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpenShift" }
+              example:
+                id: 65a000000000000000000001
+                cashierId: cashier-1
+                status: open
+                openedAt: "2027-01-04T08:00:00.000Z"
+                assignedFloatCents: 10000
+                openingFloatCents: 9950
+                openingDifferenceCents: -50
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409":
+          description: The session belongs to another cashier, or this one already has an open shift
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              examples:
+                alreadyOpen:
+                  value:
+                    error: { code: SHIFT_ALREADY_OPEN, message: This cashier already has an open shift. }
+                sessionChanged:
+                  value:
+                    error: { code: SESSION_CHANGED, message: The session belongs to another cashier. }
+        default: { $ref: "#/components/responses/InternalError" }
+
+  /shifts/{shiftId}:
+    parameters:
+      - $ref: "#/components/parameters/ShiftId"
+    get:
+      tags: [Shifts]
+      operationId: getShift
+      summary: Get a shift, open or closed
+      description: The expected cash is returned only once the shift is closed.
+      responses:
+        "200":
+          description: The shift
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shift" }
+              examples:
+                open:
+                  value:
+                    id: 65a000000000000000000001
+                    cashierId: cashier-1
+                    status: open
+                    openedAt: "2027-01-04T08:00:00.000Z"
+                    assignedFloatCents: 10000
+                    openingFloatCents: 9950
+                    openingDifferenceCents: -50
+                closed:
+                  value:
+                    id: 65a000000000000000000001
+                    cashierId: cashier-1
+                    status: closed
+                    openedAt: "2027-01-04T08:00:00.000Z"
+                    assignedFloatCents: 10000
+                    openingFloatCents: 9950
+                    openingDifferenceCents: -50
+                    closedAt: "2027-01-04T16:00:00.000Z"
+                    expectedCashCents: 9950
+                    countedCashCents: 9940
+                    differenceCents: -10
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/ShiftNotFound" }
+        default: { $ref: "#/components/responses/InternalError" }
+
+  /shifts/{shiftId}/close:
+    parameters:
+      - $ref: "#/components/parameters/ShiftId"
+    post:
+      tags: [Shifts]
+      operationId: closeShift
+      summary: Close a shift and get the balance
+      description: |
+        Closing is final. If the answer is lost, trying again is safe: the same
+        counted cash returns the same balance. A different one gives
+        `SHIFT_CLOSED` and changes nothing. The balance can also be read from
+        `/shifts/{shiftId}`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloseShiftRequest" }
+            example: { countedCashCents: 9940 }
+      responses:
+        "200":
+          description: Shift closed, now or by an earlier request with the same counted cash
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClosedShift" }
+              example:
+                id: 65a000000000000000000001
+                cashierId: cashier-1
+                status: closed
+                openedAt: "2027-01-04T08:00:00.000Z"
+                assignedFloatCents: 10000
+                openingFloatCents: 9950
+                openingDifferenceCents: -50
+                closedAt: "2027-01-04T16:00:00.000Z"
+                expectedCashCents: 9950
+                countedCashCents: 9940
+                differenceCents: -10
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/ShiftNotFound" }
+        "409":
+          description: The shift is already closed with a different counted cash
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: SHIFT_CLOSED, message: The shift is closed. }
+        default: { $ref: "#/components/responses/InternalError" }
+
 components:
+  parameters:
+    ShiftId:
+      name: shiftId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Id" }
+      example: 65a000000000000000000001
+
   securitySchemes:
     sessionCookie:
       type: apiKey
@@ -139,6 +319,13 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
           example:
             error: { code: UNAUTHENTICATED, message: Log in to continue. }
+    ShiftNotFound:
+      description: The shift does not exist, or belongs to another cashier
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { code: SHIFT_NOT_FOUND, message: Shift not found. }
     InternalError:
       description: Unexpected error
       content:
@@ -175,6 +362,105 @@ components:
           format: date-time
           description: 12 hours after login, in UTC. Using the session does not extend it.
 
+    Id:
+      type: string
+      pattern: "^[0-9a-f]{24}$"
+
+    Cents:
+      type: integer
+      minimum: 0
+      maximum: 10000000
+      description: Euro cents, up to 100,000.00 euro.
+
+    OpenShiftRequest:
+      type: object
+      additionalProperties: false
+      required: [cashierId, openingFloatCents]
+      properties:
+        cashierId: { $ref: "#/components/schemas/CashierId" }
+        openingFloatCents: { $ref: "#/components/schemas/Cents" }
+
+    CloseShiftRequest:
+      type: object
+      additionalProperties: false
+      required: [countedCashCents]
+      properties:
+        countedCashCents: { $ref: "#/components/schemas/Cents" }
+
+    CurrentShift:
+      type: object
+      additionalProperties: false
+      required: [assignedFloatCents, shift]
+      properties:
+        assignedFloatCents: { $ref: "#/components/schemas/Cents" }
+        shift:
+          oneOf:
+            - $ref: "#/components/schemas/OpenShift"
+            - $ref: "#/components/schemas/NoShift"
+
+    NoShift:
+      type: object
+      nullable: true
+      enum: [null]
+      description: There is no open shift.
+
+    Shift:
+      oneOf:
+        - $ref: "#/components/schemas/OpenShift"
+        - $ref: "#/components/schemas/ClosedShift"
+
+    OpenShift:
+      type: object
+      additionalProperties: false
+      description: |
+        Has no expected cash on purpose (CLOSE-1). Extra properties are not
+        allowed, so returning it here breaks the contract.
+      required:
+        [id, cashierId, status, openedAt, assignedFloatCents, openingFloatCents, openingDifferenceCents]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        cashierId: { $ref: "#/components/schemas/CashierId" }
+        status: { type: string, enum: [open] }
+        openedAt: { type: string, format: date-time }
+        assignedFloatCents: { $ref: "#/components/schemas/Cents" }
+        openingFloatCents: { $ref: "#/components/schemas/Cents" }
+        openingDifferenceCents:
+          type: integer
+          description: Opening float minus assigned float. Negative if cash is missing.
+
+    ClosedShift:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - cashierId
+        - status
+        - openedAt
+        - assignedFloatCents
+        - openingFloatCents
+        - openingDifferenceCents
+        - closedAt
+        - expectedCashCents
+        - countedCashCents
+        - differenceCents
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        cashierId: { $ref: "#/components/schemas/CashierId" }
+        status: { type: string, enum: [closed] }
+        openedAt: { type: string, format: date-time }
+        assignedFloatCents: { $ref: "#/components/schemas/Cents" }
+        openingFloatCents: { $ref: "#/components/schemas/Cents" }
+        openingDifferenceCents: { type: integer }
+        closedAt: { type: string, format: date-time }
+        expectedCashCents:
+          type: integer
+          minimum: 0
+          description: Until sales exist, it is the opening float.
+        countedCashCents: { $ref: "#/components/schemas/Cents" }
+        differenceCents:
+          type: integer
+          description: Counted cash minus expected cash. Negative if cash is missing.
+
     Error:
       type: object
       additionalProperties: false
@@ -192,6 +478,10 @@ components:
                 - INVALID_CREDENTIALS
                 - UNAUTHENTICATED
                 - TOO_MANY_ATTEMPTS
+                - SESSION_CHANGED
+                - SHIFT_ALREADY_OPEN
+                - SHIFT_NOT_FOUND
+                - SHIFT_CLOSED
                 - INTERNAL_ERROR
             message:
               type: string
