@@ -27,7 +27,6 @@ jobs:
       - run: npm run contract:lint
       - run: npm run build
 
-  # Fails until the login exists. It becomes a required check after that.
   acceptance:
     runs-on: ubuntu-latest
     timeout-minutes: 15
